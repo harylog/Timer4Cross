@@ -26,5 +26,6 @@ describe("timer helpers", () => {
     expect(formatTime(125)).toBe("02:05");
     expect(formatTime(-3)).toBe("00:00");
     expect(workoutDuration(workout)).toBe(60);
+    expect(workoutDuration({ ...workout, preparationSeconds: 12 })).toBe(72);
   });
 });

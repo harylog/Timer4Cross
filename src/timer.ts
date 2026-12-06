@@ -28,5 +28,6 @@ export function formatTime(totalSeconds: number): string {
 }
 
 export function workoutDuration(workout: Workout): number {
-  return workout.rounds * workout.intervals.reduce((sum, interval) => sum + interval.seconds, 0);
+  return (workout.preparationSeconds ?? 0) +
+    workout.rounds * workout.intervals.reduce((sum, interval) => sum + interval.seconds, 0);
 }

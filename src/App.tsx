@@ -24,6 +24,78 @@ const starterWorkouts: Workout[] = [
       { id: "tabata-rest", kind: "rest", label: "Odpoczynek", seconds: 10 },
     ],
   },
+  {
+    id: "starter-beginner",
+    name: "Spokojny start — 20 / 40",
+    rounds: 6,
+    intervals: [
+      { id: "beginner-work", kind: "work", label: "Praca", seconds: 20 },
+      { id: "beginner-rest", kind: "rest", label: "Odpoczynek", seconds: 40 },
+    ],
+  },
+  {
+    id: "starter-equal",
+    name: "Równe interwały — 30 / 30",
+    rounds: 8,
+    intervals: [
+      { id: "equal-work", kind: "work", label: "Praca", seconds: 30 },
+      { id: "equal-rest", kind: "rest", label: "Odpoczynek", seconds: 30 },
+    ],
+  },
+  {
+    id: "starter-endurance",
+    name: "Dłuższa regeneracja — 30 / 60",
+    rounds: 8,
+    intervals: [
+      { id: "endurance-work", kind: "work", label: "Praca", seconds: 30 },
+      { id: "endurance-rest", kind: "rest", label: "Odpoczynek", seconds: 60 },
+    ],
+  },
+  {
+    id: "starter-circuit",
+    name: "Obwód — 40 / 20",
+    rounds: 8,
+    intervals: [
+      { id: "circuit-work", kind: "work", label: "Praca", seconds: 40 },
+      { id: "circuit-rest", kind: "rest", label: "Odpoczynek", seconds: 20 },
+    ],
+  },
+  {
+    id: "starter-intense",
+    name: "Intensywny — 45 / 15",
+    rounds: 8,
+    intervals: [
+      { id: "intense-work", kind: "work", label: "Praca", seconds: 45 },
+      { id: "intense-rest", kind: "rest", label: "Odpoczynek", seconds: 15 },
+    ],
+  },
+  {
+    id: "starter-tempo",
+    name: "Tempo — 45 / 30",
+    rounds: 8,
+    intervals: [
+      { id: "tempo-work", kind: "work", label: "Praca", seconds: 45 },
+      { id: "tempo-rest", kind: "rest", label: "Odpoczynek", seconds: 30 },
+    ],
+  },
+  {
+    id: "starter-sprint",
+    name: "Krótkie sprinty — 15 / 45",
+    rounds: 10,
+    intervals: [
+      { id: "sprint-work", kind: "work", label: "Praca", seconds: 15 },
+      { id: "sprint-rest", kind: "rest", label: "Odpoczynek", seconds: 45 },
+    ],
+  },
+  {
+    id: "starter-long",
+    name: "Długi interwał — 60 / 30",
+    rounds: 6,
+    intervals: [
+      { id: "long-work", kind: "work", label: "Praca", seconds: 60 },
+      { id: "long-rest", kind: "rest", label: "Odpoczynek", seconds: 30 },
+    ],
+  },
 ];
 
 function newId(): string {
@@ -147,7 +219,8 @@ function WorkoutCard({
         <div>
           <h3>{workout.name}</h3>
           <p className="muted">
-            {workout.rounds} rund · {workout.intervals.map((item) => `${item.label} ${item.seconds}s`).join(" / ")}
+            {workout.rounds} rund · {workout.preparationSeconds ? `Przygotowanie ${workout.preparationSeconds}s · ` : ""}
+            {workout.intervals.map((item) => `${item.label} ${item.seconds}s`).join(" / ")}
           </p>
         </div>
         <span className="duration-pill">{formatTime(workoutDuration(workout))}</span>
@@ -194,6 +267,8 @@ function Dashboard({
   const [name, setName] = useState("");
   const [workSeconds, setWorkSeconds] = useState(30);
   const [restSeconds, setRestSeconds] = useState(15);
+  const [preparationEnabled, setPreparationEnabled] = useState(false);
+  const [preparationSeconds, setPreparationSeconds] = useState(10);
   const [rounds, setRounds] = useState(8);
 
   async function createWorkout(event: FormEvent<HTMLFormElement>) {
@@ -202,6 +277,7 @@ function Dashboard({
       id: newId(),
       name: name.trim(),
       rounds,
+      ...(preparationEnabled ? { preparationSeconds } : {}),
       intervals: [
         { id: newId(), kind: "work", label: "Praca", seconds: workSeconds },
         { id: newId(), kind: "rest", label: "Odpoczynek", seconds: restSeconds },
@@ -297,7 +373,7 @@ function Dashboard({
           <aside className="builder-card">
             <div className="section-heading">
               <span className="section-icon" aria-hidden="true">＋</span>
-              <div><h2>Nowy trening</h2><p className="muted">Prosty interwał pracy i odpoczynku</p></div>
+              <div><h2>Nowy trening</h2><p className="muted">Interwały pracy i odpoczynku</p></div>
             </div>
             <form className="builder-form" onSubmit={createWorkout}>
               <label>
@@ -314,6 +390,27 @@ function Dashboard({
                   <input max={3600} min={1} onChange={(event) => setRestSeconds(Number(event.target.value))} required type="number" value={restSeconds} />
                 </label>
               </div>
+              <label className="checkbox-label">
+                <input
+                  checked={preparationEnabled}
+                  onChange={(event) => setPreparationEnabled(event.target.checked)}
+                  type="checkbox"
+                />
+                <span>Dodaj fazę przygotowania</span>
+              </label>
+              {preparationEnabled && (
+                <label>
+                  Czas przygotowania <small>sekundy</small>
+                  <input
+                    max={3600}
+                    min={1}
+                    onChange={(event) => setPreparationSeconds(Number(event.target.value))}
+                    required
+                    type="number"
+                    value={preparationSeconds}
+                  />
+                </label>
+              )}
               <label>
                 Liczba rund
                 <input max={50} min={1} onChange={(event) => setRounds(Number(event.target.value))} required type="number" value={rounds} />
@@ -382,9 +479,14 @@ function TimerPanel({
   onCompleted: (durationSeconds: number) => Promise<void>;
 }) {
   const [status, setStatus] = useState<"idle" | "running" | "paused" | "complete">("idle");
+  const [phase, setPhase] = useState<"preparation" | "interval">(
+    workout.preparationSeconds ? "preparation" : "interval",
+  );
   const [intervalIndex, setIntervalIndex] = useState(0);
   const [round, setRound] = useState(1);
-  const [remaining, setRemaining] = useState(workout.intervals[0].seconds);
+  const [remaining, setRemaining] = useState(
+    workout.preparationSeconds ?? workout.intervals[0].seconds,
+  );
   const [soundOn, setSoundOn] = useState(true);
   const deadline = useRef(0);
   const transitioning = useRef(false);
@@ -433,27 +535,39 @@ function TimerPanel({
       setRemaining(nextRemaining);
       if (nextRemaining === 0 && !transitioning.current) {
         transitioning.current = true;
-        advance();
+        if (phase === "preparation") {
+          const firstInterval = workout.intervals[0];
+          setPhase("interval");
+          setRemaining(firstInterval.seconds);
+          deadline.current = Date.now() + firstInterval.seconds * 1000;
+          playCue();
+        } else {
+          advance();
+        }
       }
     };
     const intervalId = window.setInterval(tick, 200);
     tick();
     return () => window.clearInterval(intervalId);
-  }, [advance, intervalIndex, round, status]);
+  }, [advance, intervalIndex, phase, playCue, round, status, workout.intervals]);
 
   function start() {
+    const firstPhase = workout.preparationSeconds ? "preparation" : "interval";
+    const firstDuration = workout.preparationSeconds ?? workout.intervals[0].seconds;
     if (status === "complete") {
       setIntervalIndex(0);
       setRound(1);
-      setRemaining(workout.intervals[0].seconds);
-      deadline.current = Date.now() + workout.intervals[0].seconds * 1000;
+      setPhase(firstPhase);
+      setRemaining(firstDuration);
+      deadline.current = Date.now() + firstDuration * 1000;
     } else if (status === "paused") {
       deadline.current = Date.now() + remaining * 1000;
     } else {
       setIntervalIndex(0);
       setRound(1);
-      setRemaining(workout.intervals[0].seconds);
-      deadline.current = Date.now() + workout.intervals[0].seconds * 1000;
+      setPhase(firstPhase);
+      setRemaining(firstDuration);
+      deadline.current = Date.now() + firstDuration * 1000;
     }
     playCue();
     setStatus("running");
@@ -470,11 +584,25 @@ function TimerPanel({
     onExit();
   }
 
-  const progress = status === "complete" ? 100 : Math.min(100, Math.max(0, ((interval.seconds - remaining) / interval.seconds) * 100));
-  const phaseLabel = status === "complete" ? "TRENING UKOŃCZONY" : interval.kind === "work" ? "CZAS NA PRACĘ" : "ODPOCZYNEK";
+  const phaseDuration = phase === "preparation"
+    ? workout.preparationSeconds ?? interval.seconds
+    : interval.seconds;
+  const progress = status === "complete" ? 100 : Math.min(100, Math.max(0, ((phaseDuration - remaining) / phaseDuration) * 100));
+  const phaseLabel = status === "complete"
+    ? "TRENING UKOŃCZONY"
+    : phase === "preparation"
+      ? "PRZYGOTOWANIE"
+      : status === "idle"
+        ? "GOTOWY DO STARTU"
+        : interval.kind === "work" ? "CZAS NA PRACĘ" : "ODPOCZYNEK";
+  const phaseClass = phase === "preparation"
+    ? "is-preparation"
+    : status === "complete"
+      ? "is-complete"
+      : interval.kind === "rest" ? "is-rest" : "is-work";
 
   return (
-    <main className={`timer-page ${interval.kind === "rest" && status !== "complete" ? "is-rest" : ""}`}>
+    <main className={`timer-page ${phaseClass}`}>
       <header className="timer-topbar">
         <Brand />
         <button className="button button-quiet" onClick={exit} type="button">← Wróć do treningów</button>
@@ -491,7 +619,11 @@ function TimerPanel({
           <div className="timer-phase">{phaseLabel}</div>
           <div className="timer-count" aria-label={`${remaining} sekund`}>{status === "complete" ? "✓" : formatTime(remaining)}</div>
           <div className="timer-progress" aria-hidden="true"><span style={{ width: `${progress}%` }} /></div>
-          <p className="timer-next">{status === "complete" ? "Świetna robota. Zapisaliśmy Twój trening." : `${interval.label} · ${intervalIndex + 1} / ${workout.intervals.length} interwał`}</p>
+          <p className="timer-next">{status === "complete"
+            ? "Świetna robota. Zapisaliśmy Twój trening."
+            : phase === "preparation"
+              ? `Następnie: ${interval.label}`
+              : `${interval.label} · ${intervalIndex + 1} / ${workout.intervals.length} interwał`}</p>
         </div>
         <div className="timer-controls">
           {status === "running" ? (

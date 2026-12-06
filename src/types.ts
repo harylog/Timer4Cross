@@ -11,6 +11,7 @@ export interface Workout {
   id: string;
   name: string;
   rounds: number;
+  preparationSeconds?: number;
   intervals: WorkoutInterval[];
 }
 

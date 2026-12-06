@@ -1,6 +1,6 @@
 # Timer4Cross
 
-Oryginalny timer treningowy dostępny w przeglądarce. Aplikacja obsługuje interwały HIIT i Tabatę, własne treningi, presety, sygnały dźwiękowe, historię oraz synchronizację danych między urządzeniami.
+Oryginalny timer treningowy dostępny w przeglądarce. Aplikacja obsługuje interwały HIIT i Tabatę, własne treningi z opcjonalną fazą przygotowania, presety, sygnały dźwiękowe, historię oraz synchronizację danych między urządzeniami.
 
 ## Uruchomienie lokalne
 
