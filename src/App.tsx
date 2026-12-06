@@ -8,6 +8,7 @@ import {
   withPreparation,
   workoutDuration,
 } from "./timer";
+import { isPresetAdded, togglePresetWorkout } from "./presets";
 import { type Account, type AppData, type Wod, type Workout } from "./types";
 import { bodyPartLabels, equipmentLabels, filterWods, toWodWorkout } from "./wods";
 
@@ -213,6 +214,8 @@ function WorkoutCard({
   onSavePreset,
   onDelete,
   canSavePreset,
+  isPresetAdded,
+  saving,
 }: {
   workout: Workout;
   onStart: () => void;
@@ -220,6 +223,8 @@ function WorkoutCard({
   onSavePreset?: () => void;
   onDelete?: () => void;
   canSavePreset?: boolean;
+  isPresetAdded?: boolean;
+  saving?: boolean;
 }) {
   return (
     <article className="workout-card">
@@ -238,8 +243,8 @@ function WorkoutCard({
           <span aria-hidden="true">▶</span> Start
         </button>
         {onAddToWorkouts && (
-          <button className="button button-secondary" onClick={onAddToWorkouts} type="button">
-            Dodaj do moich treningów
+          <button className="button button-secondary" disabled={saving} onClick={onAddToWorkouts} type="button">
+            {isPresetAdded ? "Usuń z moich treningów" : "Dodaj do moich treningów"}
           </button>
         )}
         {canSavePreset && onSavePreset && (
@@ -341,13 +346,9 @@ function Dashboard({
     if (saved) setName("");
   }
 
-  const addPresetToWorkouts = (preset: Workout) => {
-    const copy = {
-      ...withPreparation(preset),
-      id: newId(),
-      name: `${preset.name.slice(0, 52)} — kopia`,
-    };
-    void onSave({ ...data, workouts: [copy, ...data.workouts] });
+  const togglePresetInWorkouts = (preset: Workout) => {
+    const workouts = togglePresetWorkout(preset, data.workouts, newId);
+    void onSave({ ...data, workouts });
   };
 
   const saveAsPreset = (workout: Workout) => {
@@ -493,9 +494,11 @@ function Dashboard({
             {shownPresets.map((preset, index) => (
               <WorkoutCard
                 key={preset.id}
-                onAddToWorkouts={() => addPresetToWorkouts(preset)}
+                isPresetAdded={isPresetAdded(preset, data.workouts)}
+                onAddToWorkouts={() => togglePresetInWorkouts(preset)}
                 onDelete={index >= starterWorkouts.length ? () => deletePreset(preset.id) : undefined}
                 onStart={() => onStart(preset)}
+                saving={saving}
                 workout={preset}
               />
             ))}

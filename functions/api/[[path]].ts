@@ -381,6 +381,8 @@ function validWorkout(value: unknown): boolean {
   return isRecord(value) &&
     typeof value.id === "string" && value.id.length <= 64 &&
     typeof value.name === "string" && value.name.trim().length > 0 && value.name.length <= 60 &&
+    (value.sourcePresetId === undefined ||
+      (typeof value.sourcePresetId === "string" && value.sourcePresetId.length <= 64)) &&
     Number.isInteger(value.rounds) && Number(value.rounds) >= 1 && Number(value.rounds) <= 50 &&
     (value.preparationSeconds === undefined ||
       (Number.isInteger(value.preparationSeconds) && Number(value.preparationSeconds) >= 1 && Number(value.preparationSeconds) <= 3600)) &&

@@ -10,6 +10,7 @@ export interface WorkoutInterval {
 export interface Workout {
   id: string;
   name: string;
+  sourcePresetId?: string;
   rounds: number;
   stopwatch?: boolean;
   timeCapSeconds?: number;
