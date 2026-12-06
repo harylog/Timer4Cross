@@ -1,0 +1,15 @@
+name = "timer4cross"
+compatibility_date = "2026-12-05"
+pages_build_output_dir = "./dist"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "timer4cross-db"
+database_id = "9a2db63d-21ea-41a4-93c7-5617d27b0e70"
+preview_database_id = "DB"
+migrations_dir = "migrations"
+
+[[env.preview.d1_databases]]
+binding = "DB"
+database_name = "timer4cross-db-preview"
+database_id = "d93e9599-2b23-49a2-8e0e-73b7acbc6a98"
