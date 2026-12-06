@@ -198,9 +198,7 @@ function Brand() {
   return (
     <a className="brand" href="/" aria-label="Timer4Cross — strona główna">
       <span className="brand-mark" aria-hidden="true">
-        <span />
-        <span />
-        <span />
+        T<span className="brand-mark-accent">4</span>C
       </span>
       <span>Timer<span className="brand-accent">4</span>Cross</span>
     </a>
@@ -705,24 +703,24 @@ function TimerPanel({
       <header className="timer-topbar">
         <Brand />
         <button className="button button-quiet" onClick={exit} type="button">← Wróć do treningów</button>
+        <div className="timer-topbar-title">{workout.name}</div>
       </header>
       <section className="timer-stage" aria-live="polite">
         {saveError && <div className="notice notice-error timer-notice" role="alert">{saveError}</div>}
         <div className="timer-title-row">
           <div><p className="eyebrow">{workout.name}</p><p className="muted">Runda {Math.min(round, workout.rounds)} z {workout.rounds}</p></div>
-          <button className={`sound-toggle ${soundOn ? "sound-on" : ""}`} onClick={() => setSoundOn(!soundOn)} type="button" aria-pressed={soundOn}>
-            <span aria-hidden="true">{soundOn ? "♫" : "♪̸"}</span> Dźwięk {soundOn ? "wł." : "wył."}
-          </button>
         </div>
         <div className="timer-face">
           <div className="timer-phase">{phaseLabel}</div>
           <div className="timer-count" aria-label={`${remaining} sekund`}>{status === "complete" ? "✓" : formatTime(remaining)}</div>
+          <div className="timer-face-total">{formatTime(workoutDuration(workout))}</div>
+          <div className="timer-face-round">{Math.min(round, workout.rounds)}/{workout.rounds}</div>
           <div className="timer-progress" aria-hidden="true"><span style={{ width: `${progress}%` }} /></div>
           <p className="timer-next">{status === "complete"
             ? "Świetna robota. Zapisaliśmy Twój trening."
             : phase === "preparation"
               ? `Następnie: ${interval.label}`
-              : `${interval.label} · ${intervalIndex + 1} / ${workout.intervals.length} interwał`}</p>
+              : null}</p>
         </div>
         <div className="timer-controls">
           {status === "running" ? (
@@ -733,9 +731,14 @@ function TimerPanel({
               {status === "paused" ? "Wznów" : status === "complete" ? "Jeszcze raz" : "Start"}
             </button>
           )}
-          {status !== "complete" && status !== "idle" && (
+          {status === "idle" ? (
+            <button className="button button-secondary" disabled type="button">Zakończ</button>
+          ) : status !== "complete" && (
             <button className="button button-secondary" onClick={exit} type="button">Zakończ</button>
           )}
+          <button className={`sound-toggle ${soundOn ? "sound-on" : ""}`} onClick={() => setSoundOn(!soundOn)} type="button" aria-pressed={soundOn}>
+            <span className={`sound-icon ${soundOn ? "is-on" : "is-off"}`} aria-hidden="true">{soundOn ? "♫" : "♪"}</span> Dźwięk {soundOn ? "wł." : "wył."}
+          </button>
         </div>
         <p className="timer-total">Łączny czas: {formatTime(workoutDuration(workout))}</p>
       </section>
@@ -881,6 +884,7 @@ function StopwatchPanel({
       <header className="timer-topbar">
         <Brand />
         <button className="button button-quiet" onClick={onExit} type="button">← Wróć do WOD-ów</button>
+        <div className="timer-topbar-title">{workout.name}</div>
       </header>
       <section className="timer-stage" aria-live="polite">
         {saveError && <div className="notice notice-error timer-notice" role="alert">{saveError}</div>}
@@ -898,6 +902,8 @@ function StopwatchPanel({
                 ? "GOTOWY DO STARTU"
                 : "CZAS TRENINGU"}</div>
           <div className="timer-count" aria-label={`${displayedSeconds} sekund`}>{formatTime(displayedSeconds)}</div>
+          <div className="timer-face-total">{formatTime(elapsedSeconds)}</div>
+          <div className="timer-face-round">1/1</div>
           <div className="timer-progress" aria-hidden="true">
             <span style={{ width: isPreparing
               ? `${((DEFAULT_PREPARATION_SECONDS - preparationRemaining) / DEFAULT_PREPARATION_SECONDS) * 100}%`
@@ -924,6 +930,9 @@ function StopwatchPanel({
           )}
           {phase === "work" && (status === "running" || status === "paused") && (
             <button className="button button-secondary" onClick={finish} type="button">Zakończ WOD</button>
+          )}
+          {status === "idle" && (
+            <button className="button button-secondary" disabled type="button">Zakończ</button>
           )}
         </div>
         <p className="timer-total">{isPreparing
