@@ -1,3 +1,5 @@
+import { nextRegistrationAttempt } from "./rateLimit";
+
 interface Env {
   DB: D1Database;
 }
@@ -19,8 +21,6 @@ const SESSION_COOKIE = "timer4cross_session";
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_FAILURES = 5;
-const REGISTER_WINDOW_MS = 60 * 60 * 1000;
-const REGISTER_MAX_ATTEMPTS = 8;
 const PIN_ITERATIONS = 100_000;
 const DUMMY_SALT = "7f2c9a8d1b3e5f60718293a4b5c6d7e8";
 
@@ -243,11 +243,8 @@ async function consumeRegistrationAttempt(db: D1Database, key: string, now: numb
     .prepare("SELECT failures, window_started_at, locked_until FROM auth_attempts WHERE bucket_key = ?")
     .bind(key)
     .first<{ failures: number; window_started_at: number; locked_until: number }>();
-  if (row?.locked_until && row.locked_until > now) return false;
-  const inWindow = row !== null && row.window_started_at + REGISTER_WINDOW_MS > now;
-  const attempts = inWindow ? row.failures + 1 : 1;
-  const windowStartedAt = inWindow ? row.window_started_at : now;
-  const lockedUntil = attempts > REGISTER_MAX_ATTEMPTS ? now + REGISTER_WINDOW_MS : 0;
+  const nextAttempt = nextRegistrationAttempt(row, now);
+  if (!nextAttempt.persist) return false;
   await db
     .prepare(
       `INSERT INTO auth_attempts (bucket_key, failures, window_started_at, locked_until)
@@ -257,9 +254,14 @@ async function consumeRegistrationAttempt(db: D1Database, key: string, now: numb
          window_started_at = excluded.window_started_at,
          locked_until = excluded.locked_until`,
     )
-    .bind(key, attempts, windowStartedAt, lockedUntil)
+    .bind(
+      key,
+      nextAttempt.state.failures,
+      nextAttempt.state.window_started_at,
+      nextAttempt.state.locked_until,
+    )
     .run();
-  return attempts <= REGISTER_MAX_ATTEMPTS;
+  return nextAttempt.allowed;
 }
 
 function validUsername(value: unknown): value is string {

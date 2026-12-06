@@ -43,4 +43,4 @@ npx wrangler pages deploy dist
 
 Wartość `database_id` z wyniku tworzenia bazy należy wpisać w `wrangler.toml` przed migracją i wdrożeniem. W Cloudflare Pages ustaw katalog builda na `dist`; powiązanie D1 musi używać nazwy `DB`.
 
-Konta używają nazwy użytkownika i 4-cyfrowego PIN-u. PIN jest przechowywany jako hash PBKDF2, logowanie ma limit nieudanych prób, a sesja jest przechowywana w ciasteczku `HttpOnly`, `Secure`, `SameSite=Lax`. PIN nie jest odpowiedni do ochrony wrażliwych danych. Nie ma odzyskiwania PIN-u przez e-mail.
+Konta używają nazwy użytkownika i 4-cyfrowego PIN-u. Rejestracja ma limit 240 prób na adres IP w oknie 24 godzin. PIN jest przechowywany jako hash PBKDF2, logowanie ma limit nieudanych prób, a sesja jest przechowywana w ciasteczku `HttpOnly`, `Secure`, `SameSite=Lax`. PIN nie jest odpowiedni do ochrony wrażliwych danych. Nie ma odzyskiwania PIN-u przez e-mail.
