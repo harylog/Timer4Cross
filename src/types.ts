@@ -11,6 +11,8 @@ export interface Workout {
   id: string;
   name: string;
   rounds: number;
+  stopwatch?: boolean;
+  timeCapSeconds?: number;
   preparationSeconds?: number;
   intervals: WorkoutInterval[];
 }
@@ -20,6 +22,23 @@ export interface WorkoutHistoryEntry {
   workoutName: string;
   completedAt: string;
   durationSeconds: number;
+}
+
+export type WodTimer =
+  | { type: "countdown"; durationSeconds: number }
+  | { type: "emom"; minutes: number }
+  | { type: "stopwatch"; timeCapSeconds?: number }
+  | { type: "intervals"; rounds: number; workSeconds: number; restSeconds: number };
+
+export interface Wod {
+  id: string;
+  name: string;
+  description: string;
+  format: string;
+  bodyParts: string[];
+  equipment: string[];
+  sourceUrl: string;
+  timer: WodTimer | null;
 }
 
 export interface AppData {

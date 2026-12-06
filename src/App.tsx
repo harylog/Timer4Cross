@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "./api";
-import { formatTime, getNextStep, workoutDuration } from "./timer";
-import { type Account, type AppData, type Workout } from "./types";
+import {
+  DEFAULT_PREPARATION_SECONDS,
+  formatTime,
+  getNextStep,
+  withPreparation,
+  workoutDuration,
+} from "./timer";
+import { type Account, type AppData, type Wod, type Workout } from "./types";
+import { bodyPartLabels, equipmentLabels, filterWods, toWodWorkout } from "./wods";
 
 type AuthMode = "login" | "register";
 
@@ -203,12 +210,14 @@ function Brand() {
 function WorkoutCard({
   workout,
   onStart,
+  onAddToWorkouts,
   onSavePreset,
   onDelete,
   canSavePreset,
 }: {
   workout: Workout;
   onStart: () => void;
+  onAddToWorkouts?: () => void;
   onSavePreset?: () => void;
   onDelete?: () => void;
   canSavePreset?: boolean;
@@ -229,6 +238,11 @@ function WorkoutCard({
         <button className="button button-primary" onClick={onStart} type="button">
           <span aria-hidden="true">▶</span> Start
         </button>
+        {onAddToWorkouts && (
+          <button className="button button-secondary" onClick={onAddToWorkouts} type="button">
+            Dodaj do moich treningów
+          </button>
+        )}
         {canSavePreset && onSavePreset && (
           <button className="button button-secondary" onClick={onSavePreset} type="button">
             Zapisz jako preset
@@ -244,9 +258,45 @@ function WorkoutCard({
   );
 }
 
+function WodCard({ wod, onStart }: { wod: Wod; onStart: (workout: Workout) => void }) {
+  const timedWorkout = toWodWorkout(wod);
+
+  return (
+    <article className="workout-card wod-card">
+      <div className="workout-card-top">
+        <div>
+          <h3>{wod.name}</h3>
+          <p className="muted">{wod.description}</p>
+        </div>
+        <span className="duration-pill">{wod.format}</span>
+      </div>
+      <div className="wod-tags" aria-label="Partie ciała i sprzęt">
+        {wod.bodyParts.map((part) => (
+          <span className="wod-tag" key={part}>{bodyPartLabels[part] ?? part}</span>
+        ))}
+        {wod.equipment.map((item) => (
+          <span className="wod-tag wod-tag-equipment" key={item}>{equipmentLabels[item] ?? item}</span>
+        ))}
+      </div>
+      <div className="card-actions">
+        {timedWorkout ? (
+          <button className="button button-primary" onClick={() => onStart(timedWorkout)} type="button">
+            <span aria-hidden="true">▶</span> Start
+          </button>
+        ) : (
+          <span className="muted wod-no-timer">Bez timera</span>
+        )}
+      </div>
+    </article>
+  );
+}
+
 function Dashboard({
   account,
   data,
+  wods,
+  wodLoading,
+  wodError,
   saving,
   saveMessage,
   error,
@@ -256,6 +306,9 @@ function Dashboard({
 }: {
   account: Account;
   data: AppData;
+  wods: Wod[];
+  wodLoading: boolean;
+  wodError: string;
   saving: boolean;
   saveMessage: string;
   error: string;
@@ -263,7 +316,9 @@ function Dashboard({
   onSave: (next: AppData) => Promise<boolean>;
   onStart: (workout: Workout) => void;
 }) {
-  const [tab, setTab] = useState<"workouts" | "presets" | "history">("workouts");
+  const [tab, setTab] = useState<"workouts" | "presets" | "history" | "wods">("workouts");
+  const [bodyPart, setBodyPart] = useState("all");
+  const [equipment, setEquipment] = useState("all");
   const [name, setName] = useState("");
   const [workSeconds, setWorkSeconds] = useState(30);
   const [restSeconds, setRestSeconds] = useState(15);
@@ -288,12 +343,16 @@ function Dashboard({
   }
 
   const addPresetToWorkouts = (preset: Workout) => {
-    const copy = { ...preset, id: newId(), name: `${preset.name} — kopia` };
+    const copy = {
+      ...withPreparation(preset),
+      id: newId(),
+      name: `${preset.name.slice(0, 52)} — kopia`,
+    };
     void onSave({ ...data, workouts: [copy, ...data.workouts] });
   };
 
   const saveAsPreset = (workout: Workout) => {
-    const preset = { ...workout, id: newId() };
+    const preset = { ...withPreparation(workout), id: newId() };
     void onSave({ ...data, presets: [preset, ...data.presets] });
   };
 
@@ -305,7 +364,8 @@ function Dashboard({
     void onSave({ ...data, presets: data.presets.filter((preset) => preset.id !== presetId) });
   };
 
-  const shownPresets = [...starterWorkouts, ...data.presets];
+  const shownPresets = [...starterWorkouts, ...data.presets].map(withPreparation);
+  const shownWods = filterWods(wods, bodyPart, equipment);
 
   return (
     <main className="app-shell">
@@ -341,6 +401,9 @@ function Dashboard({
         </button>
         <button className={tab === "history" ? "tab active" : "tab"} onClick={() => setTab("history")} type="button">
           Historia <span>{data.history.length}</span>
+        </button>
+        <button className={tab === "wods" ? "tab active" : "tab"} onClick={() => setTab("wods")} type="button">
+          WOD <span>{wods.length}</span>
         </button>
         <span className="save-status">{saving ? "Synchronizuję…" : "● Zapis online"}</span>
       </nav>
@@ -431,8 +494,8 @@ function Dashboard({
             {shownPresets.map((preset, index) => (
               <WorkoutCard
                 key={preset.id}
+                onAddToWorkouts={() => addPresetToWorkouts(preset)}
                 onDelete={index >= starterWorkouts.length ? () => deletePreset(preset.id) : undefined}
-                onSavePreset={index < starterWorkouts.length ? () => addPresetToWorkouts(preset) : undefined}
                 onStart={() => onStart(preset)}
                 workout={preset}
               />
@@ -459,6 +522,42 @@ function Dashboard({
                 </article>
               ))}
             </div>
+          )}
+        </section>
+      )}
+      {tab === "wods" && (
+        <section className="section-content">
+          <div className="section-intro">
+            <h2>Katalog WOD</h2>
+          </div>
+          <div className="wod-filters">
+            <label>
+              Partia ciała
+              <select value={bodyPart} onChange={(event) => setBodyPart(event.target.value)}>
+                <option value="all">Wszystkie</option>
+                {Object.entries(bodyPartLabels).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Sprzęt
+              <select value={equipment} onChange={(event) => setEquipment(event.target.value)}>
+                <option value="all">Dowolny sprzęt</option>
+                {Object.entries(equipmentLabels).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {wodError ? (
+            <div className="notice notice-error" role="alert">{wodError}</div>
+          ) : wodLoading ? (
+            <div className="empty-state compact-empty"><span className="loading-orb" /><p className="muted">Ładowanie katalogu WOD…</p></div>
+          ) : shownWods.length ? (
+            <div className="card-list">{shownWods.map((wod) => <WodCard key={wod.id} onStart={onStart} wod={wod} />)}</div>
+          ) : (
+            <div className="empty-state compact-empty"><span className="empty-icon" aria-hidden="true">⌕</span><h2>Brak pasujących WOD-ów</h2><p className="muted">Zmień filtry partii ciała lub sprzętu.</p></div>
           )}
         </section>
       )}
@@ -602,7 +701,7 @@ function TimerPanel({
       : interval.kind === "rest" ? "is-rest" : "is-work";
 
   return (
-    <main className={`timer-page ${phaseClass}`}>
+    <main className={`timer-page ${phaseClass}${status !== "idle" ? " is-active" : ""}`}>
       <header className="timer-topbar">
         <Brand />
         <button className="button button-quiet" onClick={exit} type="button">← Wróć do treningów</button>
@@ -644,9 +743,203 @@ function TimerPanel({
   );
 }
 
+function StopwatchPanel({
+  workout,
+  saveError,
+  onExit,
+  onCompleted,
+}: {
+  workout: Workout;
+  saveError: string;
+  onExit: () => void;
+  onCompleted: (durationSeconds: number) => Promise<void>;
+}) {
+  const [status, setStatus] = useState<"idle" | "preparing" | "running" | "paused" | "complete">("idle");
+  const [phase, setPhase] = useState<"preparation" | "work">("preparation");
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [preparationRemaining, setPreparationRemaining] = useState(
+    workout.preparationSeconds ?? DEFAULT_PREPARATION_SECONDS,
+  );
+  const startedAt = useRef<number | null>(null);
+  const elapsedBeforeStart = useRef(0);
+  const preparationDeadline = useRef(0);
+  const completionSent = useRef(false);
+
+  const complete = useCallback((elapsed: number) => {
+    if (completionSent.current) return;
+    completionSent.current = true;
+    startedAt.current = null;
+    elapsedBeforeStart.current = elapsed;
+    setElapsedSeconds(elapsed);
+    setStatus("complete");
+    void onCompleted(elapsed);
+  }, [onCompleted]);
+
+  useEffect(() => {
+    if (status === "preparing") {
+      const tickPreparation = () => {
+        const remaining = Math.max(0, Math.ceil((preparationDeadline.current - Date.now()) / 1000));
+        setPreparationRemaining(remaining);
+        if (remaining === 0 && startedAt.current === null) {
+          setPhase("work");
+          startedAt.current = Date.now() - elapsedBeforeStart.current * 1000;
+          setStatus("running");
+        }
+      };
+      const intervalId = window.setInterval(tickPreparation, 200);
+      tickPreparation();
+      return () => window.clearInterval(intervalId);
+    }
+    if (status !== "running") return;
+    const tick = () => {
+      if (startedAt.current === null) return;
+      const elapsed = Math.floor((Date.now() - startedAt.current) / 1000);
+      if (workout.timeCapSeconds && elapsed >= workout.timeCapSeconds) {
+        startedAt.current = null;
+        complete(workout.timeCapSeconds);
+      } else {
+        setElapsedSeconds(elapsed);
+      }
+    };
+    const intervalId = window.setInterval(tick, 200);
+    tick();
+    return () => window.clearInterval(intervalId);
+  }, [complete, status, workout.timeCapSeconds]);
+
+  function start() {
+    if (status === "paused") {
+      if (phase === "preparation") {
+        preparationDeadline.current = Date.now() + preparationRemaining * 1000;
+        setStatus("preparing");
+      } else {
+        startedAt.current = Date.now() - elapsedBeforeStart.current * 1000;
+        setStatus("running");
+      }
+      return;
+    }
+
+    if (status === "complete") {
+      elapsedBeforeStart.current = 0;
+      completionSent.current = false;
+      setElapsedSeconds(0);
+    }
+    const preparationSeconds = workout.preparationSeconds ?? 0;
+    if (preparationSeconds > 0) {
+      setPhase("preparation");
+      setPreparationRemaining(preparationSeconds);
+      preparationDeadline.current = Date.now() + preparationSeconds * 1000;
+      setStatus("preparing");
+    } else {
+      setPhase("work");
+      startedAt.current = Date.now() - elapsedBeforeStart.current * 1000;
+      setStatus("running");
+    }
+  }
+
+  function pause() {
+    if (status === "preparing") {
+      setPreparationRemaining(
+        Math.max(0, Math.ceil((preparationDeadline.current - Date.now()) / 1000)),
+      );
+      setStatus("paused");
+      return;
+    }
+    if (startedAt.current !== null) {
+      const elapsed = Math.floor((Date.now() - startedAt.current) / 1000);
+      if (workout.timeCapSeconds && elapsed >= workout.timeCapSeconds) {
+        startedAt.current = null;
+        complete(workout.timeCapSeconds);
+        return;
+      }
+      elapsedBeforeStart.current = elapsed;
+      setElapsedSeconds(elapsedBeforeStart.current);
+    }
+    setStatus("paused");
+  }
+
+  function skipPreparation() {
+    preparationDeadline.current = 0;
+    setPreparationRemaining(0);
+    setPhase("work");
+    startedAt.current = Date.now() - elapsedBeforeStart.current * 1000;
+    setStatus("running");
+  }
+
+  function finish() {
+    const elapsed = status === "running" && startedAt.current !== null
+      ? Math.floor((Date.now() - startedAt.current) / 1000)
+      : elapsedBeforeStart.current;
+    complete(workout.timeCapSeconds ? Math.min(elapsed, workout.timeCapSeconds) : elapsed);
+  }
+
+  const isPreparing = phase === "preparation" && status !== "idle" && status !== "complete";
+  const displayedSeconds = isPreparing ? preparationRemaining : elapsedSeconds;
+  const phaseClass = isPreparing ? "is-preparation" : status === "complete" ? "is-complete" : "is-work";
+
+  return (
+    <main className={`timer-page ${phaseClass}${status !== "idle" ? " is-active" : ""}`}>
+      <header className="timer-topbar">
+        <Brand />
+        <button className="button button-quiet" onClick={onExit} type="button">← Wróć do WOD-ów</button>
+      </header>
+      <section className="timer-stage" aria-live="polite">
+        {saveError && <div className="notice notice-error timer-notice" role="alert">{saveError}</div>}
+        <div className="timer-title-row">
+          <div><p className="eyebrow">{workout.name}</p><p className="muted">
+            Stoper{workout.timeCapSeconds ? ` · limit ${formatTime(workout.timeCapSeconds)}` : " · zatrzymaj po ukończeniu WOD-u"}
+          </p></div>
+        </div>
+        <div className="timer-face">
+          <div className="timer-phase">{status === "complete"
+            ? "TRENING UKOŃCZONY"
+            : isPreparing
+              ? "PRZYGOTOWANIE"
+              : status === "idle"
+                ? "GOTOWY DO STARTU"
+                : "CZAS TRENINGU"}</div>
+          <div className="timer-count" aria-label={`${displayedSeconds} sekund`}>{formatTime(displayedSeconds)}</div>
+          <div className="timer-progress" aria-hidden="true">
+            <span style={{ width: isPreparing
+              ? `${((DEFAULT_PREPARATION_SECONDS - preparationRemaining) / DEFAULT_PREPARATION_SECONDS) * 100}%`
+              : "100%" }} />
+          </div>
+          <p className="timer-next">{status === "complete"
+            ? workout.timeCapSeconds && elapsedSeconds >= workout.timeCapSeconds
+              ? "Upłynął limit czasu. Zapisaliśmy trening."
+              : "Świetna robota. Zapisaliśmy Twój trening."
+            : isPreparing
+              ? "Przygotuj się. Stoper ruszy po odliczaniu."
+              : "Czas rośnie od momentu startu."}</p>
+        </div>
+        <div className="timer-controls">
+          {status === "running" || status === "preparing" ? (
+            <button className="button button-primary timer-main-button" onClick={pause} type="button">Ⅱ Pauza</button>
+          ) : (
+            <button className="button button-primary timer-main-button" onClick={start} type="button">
+              {status === "complete" ? "↻ Jeszcze raz" : status === "paused" ? "▶ Wznów" : "▶ Start"}
+            </button>
+          )}
+          {isPreparing && (
+            <button className="button button-secondary" onClick={skipPreparation} type="button">Pomiń przygotowanie</button>
+          )}
+          {phase === "work" && (status === "running" || status === "paused") && (
+            <button className="button button-secondary" onClick={finish} type="button">Zakończ WOD</button>
+          )}
+        </div>
+        <p className="timer-total">{isPreparing
+          ? `Przygotowanie: ${formatTime(preparationRemaining)}`
+          : `${workout.timeCapSeconds ? `Limit: ${formatTime(workout.timeCapSeconds)}` : "Zapisany czas"} · ${formatTime(elapsedSeconds)}`}</p>
+      </section>
+    </main>
+  );
+}
+
 export default function App() {
   const [account, setAccount] = useState<Account | null>(null);
   const [data, setData] = useState<AppData | null>(null);
+  const [wods, setWods] = useState<Wod[]>([]);
+  const [wodLoading, setWodLoading] = useState(false);
+  const [wodError, setWodError] = useState("");
   const [activeWorkout, setActiveWorkout] = useState<Workout | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -676,6 +969,29 @@ export default function App() {
     void restoreSession();
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (!account) {
+      setWods([]);
+      setWodError("");
+      return;
+    }
+
+    let active = true;
+    setWodLoading(true);
+    setWodError("");
+    void api.getWods()
+      .then((result) => {
+        if (active) setWods(result.wods);
+      })
+      .catch((reason: unknown) => {
+        if (active) setWodError(reason instanceof Error ? reason.message : "Nie udało się pobrać katalogu WOD.");
+      })
+      .finally(() => {
+        if (active) setWodLoading(false);
+      });
+    return () => { active = false; };
+  }, [account]);
 
   const saveData = useCallback(async (nextData: AppData) => {
     setSaving(true);
@@ -718,6 +1034,9 @@ export default function App() {
   }
 
   if (activeWorkout) {
+    if (activeWorkout.stopwatch) {
+      return <StopwatchPanel workout={activeWorkout} saveError={error} onCompleted={handleCompleted} onExit={() => setActiveWorkout(null)} />;
+    }
     return <TimerPanel workout={activeWorkout} saveError={error} onCompleted={handleCompleted} onExit={() => setActiveWorkout(null)} />;
   }
 
@@ -744,6 +1063,9 @@ export default function App() {
       account={account}
       data={data}
       error={error}
+      wodError={wodError}
+      wodLoading={wodLoading}
+      wods={wods}
       onSave={saveData}
       onSignOut={signOut}
       onStart={setActiveWorkout}

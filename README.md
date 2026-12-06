@@ -1,6 +1,6 @@
 # Timer4Cross
 
-Oryginalny timer treningowy dostępny w przeglądarce. Aplikacja obsługuje interwały HIIT i Tabatę, własne treningi z opcjonalną fazą przygotowania, presety, sygnały dźwiękowe, historię oraz synchronizację danych między urządzeniami.
+Oryginalny timer treningowy dostępny w przeglądarce. Aplikacja obsługuje interwały HIIT i Tabatę, własne treningi z opcjonalną fazą przygotowania, presety, sygnały dźwiękowe, historię oraz synchronizację danych między urządzeniami. Moduł WOD udostępnia katalog treningów filtrowany według partii ciała i sprzętu; nazwy WOD są po angielsku, a formaty z ustalonym czasem uruchamiają odliczanie, EMOM lub interwały, zaś treningi „na czas” — stoper. Katalog zawiera 40 autorskich propozycji dodanych w `0003_more_wods.sql` i jest przechowywany w tabeli D1 `wod_catalog`.
 
 ## Uruchomienie lokalne
 

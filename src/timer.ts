@@ -1,8 +1,14 @@
 import type { Workout } from "./types";
 
+export const DEFAULT_PREPARATION_SECONDS = 10;
+
 export type TimerStep =
   | { kind: "next"; intervalIndex: number; round: number }
   | { kind: "complete" };
+
+export function withPreparation(workout: Workout): Workout {
+  return { ...workout, preparationSeconds: DEFAULT_PREPARATION_SECONDS };
+}
 
 export function getNextStep(
   workout: Workout,

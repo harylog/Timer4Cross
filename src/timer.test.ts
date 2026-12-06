@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { formatTime, getNextStep, workoutDuration } from "./timer";
+import {
+  DEFAULT_PREPARATION_SECONDS,
+  formatTime,
+  getNextStep,
+  withPreparation,
+  workoutDuration,
+} from "./timer";
 import type { Workout } from "./types";
 
 const workout: Workout = {
@@ -27,5 +33,11 @@ describe("timer helpers", () => {
     expect(formatTime(-3)).toBe("00:00");
     expect(workoutDuration(workout)).toBe(60);
     expect(workoutDuration({ ...workout, preparationSeconds: 12 })).toBe(72);
+  });
+
+  it("adds the standard preparation phase to presets", () => {
+    expect(withPreparation(workout).preparationSeconds).toBe(DEFAULT_PREPARATION_SECONDS);
+    expect(withPreparation({ ...workout, preparationSeconds: 5 }).preparationSeconds)
+      .toBe(DEFAULT_PREPARATION_SECONDS);
   });
 });

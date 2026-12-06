@@ -1,4 +1,4 @@
-import type { Account, AppData } from "./types";
+import type { Account, AppData, Wod } from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -58,6 +58,10 @@ export const api = {
 
   getData(): Promise<{ data: AppData }> {
     return request("/api/data");
+  },
+
+  getWods(): Promise<{ wods: Wod[] }> {
+    return request("/api/wods");
   },
 
   saveData(data: AppData): Promise<{ updatedAt: number }> {

@@ -408,6 +408,34 @@ async function routeRequest(request: Request, env: Env): Promise<Response> {
   const path = url.pathname;
   const method = request.method.toUpperCase();
 
+  if (path === "/api/wods" && method === "GET") {
+    const result = await env.DB.prepare(
+      `SELECT id, name, description, format, body_parts_json, equipment_json, source_url, timer_json
+       FROM wod_catalog ORDER BY id`,
+    ).all<{
+      id: string;
+      name: string;
+      description: string;
+      format: string;
+      body_parts_json: string;
+      equipment_json: string;
+      source_url: string;
+      timer_json: string | null;
+    }>();
+    return jsonResponse({
+      wods: result.results.map((row) => ({
+        id: row.id,
+        name: row.name,
+        description: row.description,
+        format: row.format,
+        bodyParts: JSON.parse(row.body_parts_json) as string[],
+        equipment: JSON.parse(row.equipment_json) as string[],
+        sourceUrl: row.source_url,
+        timer: row.timer_json ? JSON.parse(row.timer_json) as unknown : null,
+      })),
+    });
+  }
+
   if (path === "/api/auth/register" && method === "POST") return register(request, env);
   if (path === "/api/auth/login" && method === "POST") return login(request, env);
 
