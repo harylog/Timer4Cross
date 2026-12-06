@@ -64,8 +64,19 @@ class RegistrationStepError extends Error {
   }
 }
 
+function getErrorName(error: unknown): string {
+  if (isRecord(error) && typeof error.name === "string") return error.name;
+  return error instanceof Error ? error.name : "ThrownValue";
+}
+
+function getErrorMessage(error: unknown): string {
+  if (isRecord(error) && typeof error.message === "string") return error.message;
+  if (typeof error === "string") return error;
+  return error instanceof Error ? error.message : String(error);
+}
+
 function registrationFailureReason(error: unknown): string {
-  const message = error instanceof Error ? error.message : "";
+  const message = getErrorMessage(error);
   const patterns: Array<[RegExp, string]> = [
     [/no such table:\s*([A-Za-z0-9_]+)/i, "missing-table"],
     [/no such column:\s*([A-Za-z0-9_]+)/i, "missing-column"],
@@ -80,8 +91,9 @@ function registrationFailureReason(error: unknown): string {
     if (match) return match[1] ? `${code}:${match[1]}` : code;
   }
   if (message.includes("SQLITE_ERROR") || message.includes("D1_ERROR")) return "database-error";
-  if (error instanceof Error && error.name !== "Error") {
-    const name = error.name.replace(/[^A-Za-z]/g, "").slice(0, 40);
+  const errorName = getErrorName(error);
+  if (errorName !== "Error") {
+    const name = errorName.replace(/[^A-Za-z]/g, "").slice(0, 40);
     return name ? `crypto-${name}` : "internal-error";
   }
   return "internal-error";
@@ -460,8 +472,10 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
       const requestId = crypto.randomUUID();
       const reason = registrationFailureReason(error.originalError);
       const cryptoDetails =
-        error.step === "pin-hash" && error.originalError instanceof Error
-          ? error.originalError.message.replace(/[\r\n]/g, " ").slice(0, 160)
+        error.step === "pin-hash"
+          ? `${getErrorName(error.originalError)}: ${getErrorMessage(error.originalError)}`
+              .replace(/[\r\n]/g, " ")
+              .slice(0, 160)
           : "";
       console.error("Timer4Cross registration failed", {
         requestId,
