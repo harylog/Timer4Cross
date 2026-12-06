@@ -54,6 +54,35 @@ class RequestError extends Error {
   }
 }
 
+class RegistrationStepError extends Error {
+  constructor(
+    readonly step: string,
+    readonly originalError: unknown,
+  ) {
+    super(`Registration failed during ${step}`);
+    this.name = "RegistrationStepError";
+  }
+}
+
+function registrationFailureReason(error: unknown): string {
+  const message = error instanceof Error ? error.message : "";
+  const patterns: Array<[RegExp, string]> = [
+    [/no such table:\s*([A-Za-z0-9_]+)/i, "missing-table"],
+    [/no such column:\s*([A-Za-z0-9_]+)/i, "missing-column"],
+    [/UNIQUE constraint failed:\s*([A-Za-z0-9_.,]+)/i, "unique-constraint"],
+    [/NOT NULL constraint failed:\s*([A-Za-z0-9_.]+)/i, "not-null-constraint"],
+    [/FOREIGN KEY constraint failed/i, "foreign-key-constraint"],
+    [/datatype mismatch/i, "datatype-mismatch"],
+  ];
+
+  for (const [pattern, code] of patterns) {
+    const match = message.match(pattern);
+    if (match) return match[1] ? `${code}:${match[1]}` : code;
+  }
+  if (message.includes("SQLITE_ERROR") || message.includes("D1_ERROR")) return "database-error";
+  return "internal-error";
+}
+
 function toHex(bytes: Uint8Array): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
@@ -233,7 +262,13 @@ async function register(request: Request, env: Env): Promise<Response> {
   const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
   const registrationKey = `register:${await sha256(ip)}`;
   const now = Date.now();
-  if (!(await consumeRegistrationAttempt(env.DB, registrationKey, now))) {
+  let allowed: boolean;
+  try {
+    allowed = await consumeRegistrationAttempt(env.DB, registrationKey, now);
+  } catch (error) {
+    throw new RegistrationStepError("rate-limit", error);
+  }
+  if (!allowed) {
     return jsonResponse({ error: "Limit tworzenia kont został osiągnięty. Spróbuj ponownie później." }, 429);
   }
 
@@ -241,23 +276,42 @@ async function register(request: Request, env: Env): Promise<Response> {
   const normalized = username.toLowerCase();
   const userId = crypto.randomUUID();
   const salt = randomHex(16);
-  const pinHash = await derivePinHash(body.pin, salt);
-  const inserted = await env.DB
-    .prepare(
-      `INSERT INTO users (id, username, username_normalized, pin_hash, pin_salt, created_at)
+  let pinHash: string;
+  try {
+    pinHash = await derivePinHash(body.pin, salt);
+  } catch (error) {
+    throw new RegistrationStepError("pin-hash", error);
+  }
+  let inserted: D1Result;
+  try {
+    inserted = await env.DB
+      .prepare(
+        `INSERT INTO users (id, username, username_normalized, pin_hash, pin_salt, created_at)
        VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT(username_normalized) DO NOTHING`,
-    )
-    .bind(userId, username, normalized, pinHash, salt, now)
-    .run();
+      )
+      .bind(userId, username, normalized, pinHash, salt, now)
+      .run();
+  } catch (error) {
+    throw new RegistrationStepError("user-insert", error);
+  }
   if (!inserted.meta.changes) {
     return jsonResponse({ error: "Ta nazwa użytkownika jest już zajęta." }, 409);
   }
 
-  await env.DB.prepare("INSERT INTO app_data (user_id, content_json, updated_at) VALUES (?, ?, ?)")
-    .bind(userId, JSON.stringify({ workouts: [], presets: [], history: [] }), now)
-    .run();
-  const session = await issueSession(env.DB, userId);
+  try {
+    await env.DB.prepare("INSERT INTO app_data (user_id, content_json, updated_at) VALUES (?, ?, ?)")
+      .bind(userId, JSON.stringify({ workouts: [], presets: [], history: [] }), now)
+      .run();
+  } catch (error) {
+    throw new RegistrationStepError("account-data-insert", error);
+  }
+  let session: { token: string; expiresAt: number };
+  try {
+    session = await issueSession(env.DB, userId);
+  } catch (error) {
+    throw new RegistrationStepError("session-create", error);
+  }
   return jsonResponse(
     { account: { id: userId, username } },
     201,
@@ -397,6 +451,21 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
   } catch (error) {
     if (error instanceof RequestError) {
       return jsonResponse({ error: error.message }, error.status);
+    }
+    if (error instanceof RegistrationStepError) {
+      const requestId = crypto.randomUUID();
+      const reason = registrationFailureReason(error.originalError);
+      console.error("Timer4Cross registration failed", {
+        requestId,
+        step: error.step,
+        reason,
+        error: error.originalError,
+      });
+      return jsonResponse(
+        { error: `Rejestracja nie powiodła się (${error.step}; ${reason}). Kod: ${requestId}` },
+        500,
+        { "X-Request-ID": requestId },
+      );
     }
     console.error("Timer4Cross API request failed", error);
     return jsonResponse({ error: "Wystąpił błąd serwera. Spróbuj ponownie." }, 500);
