@@ -387,6 +387,12 @@ async function routeRequest(request: Request, env: Env): Promise<Response> {
 
 export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
   try {
+    if (!env.DB) {
+      return jsonResponse(
+        { error: "Brak powiązania bazy D1 o nazwie DB. Skonfiguruj binding DB w ustawieniach projektu Pages." },
+        503,
+      );
+    }
     return await routeRequest(request, env);
   } catch (error) {
     if (error instanceof RequestError) {
