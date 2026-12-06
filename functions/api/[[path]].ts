@@ -80,6 +80,10 @@ function registrationFailureReason(error: unknown): string {
     if (match) return match[1] ? `${code}:${match[1]}` : code;
   }
   if (message.includes("SQLITE_ERROR") || message.includes("D1_ERROR")) return "database-error";
+  if (error instanceof Error && error.name !== "Error") {
+    const name = error.name.replace(/[^A-Za-z]/g, "").slice(0, 40);
+    return name ? `crypto-${name}` : "internal-error";
+  }
   return "internal-error";
 }
 
@@ -455,6 +459,10 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
     if (error instanceof RegistrationStepError) {
       const requestId = crypto.randomUUID();
       const reason = registrationFailureReason(error.originalError);
+      const cryptoDetails =
+        error.step === "pin-hash" && error.originalError instanceof Error
+          ? error.originalError.message.replace(/[\r\n]/g, " ").slice(0, 160)
+          : "";
       console.error("Timer4Cross registration failed", {
         requestId,
         step: error.step,
@@ -462,7 +470,9 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
         error: error.originalError,
       });
       return jsonResponse(
-        { error: `Rejestracja nie powiodła się (${error.step}; ${reason}). Kod: ${requestId}` },
+        {
+          error: `Rejestracja nie powiodła się (${error.step}; ${reason})${cryptoDetails ? `: ${cryptoDetails}` : ""}. Kod: ${requestId}`,
+        },
         500,
         { "X-Request-ID": requestId },
       );
