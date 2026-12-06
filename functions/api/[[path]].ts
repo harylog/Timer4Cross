@@ -21,7 +21,7 @@ const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_FAILURES = 5;
 const REGISTER_WINDOW_MS = 60 * 60 * 1000;
 const REGISTER_MAX_ATTEMPTS = 8;
-const PIN_ITERATIONS = 120_000;
+const PIN_ITERATIONS = 100_000;
 const DUMMY_SALT = "7f2c9a8d1b3e5f60718293a4b5c6d7e8";
 
 function jsonResponse(body: unknown, status = 200, headers?: HeadersInit): Response {
