@@ -70,7 +70,7 @@ function SignIn({ onSignedIn }: { onSignedIn: (account: Account, data: AppData) 
               maxLength={24}
               minLength={3}
               onChange={(event) => setUsername(event.target.value)}
-              pattern="[A-Za-z0-9_-]{3,24}"
+              pattern="(?:[A-Za-z0-9_]|-){3,24}"
               placeholder="np. trener_01"
               required
               value={username}
