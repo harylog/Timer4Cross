@@ -392,6 +392,7 @@ function validHistoryEntry(value: unknown): boolean {
   return isRecord(value) &&
     typeof value.id === "string" && value.id.length <= 64 &&
     typeof value.workoutName === "string" && value.workoutName.length >= 1 && value.workoutName.length <= 60 &&
+    (value.workoutId === undefined || (typeof value.workoutId === "string" && value.workoutId.length <= 64)) &&
     typeof value.completedAt === "string" && Number.isFinite(Date.parse(value.completedAt)) &&
     Number.isInteger(value.durationSeconds) && Number(value.durationSeconds) >= 0 && Number(value.durationSeconds) <= 24 * 60 * 60;
 }

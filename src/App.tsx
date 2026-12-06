@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "./api";
+import { getHistoryWorkout } from "./history";
 import {
   DEFAULT_PREPARATION_SECONDS,
   formatTime,
@@ -512,13 +513,29 @@ function Dashboard({
             <div className="empty-state compact-empty"><span className="empty-icon" aria-hidden="true">⌁</span><h2>Tu pojawią się Twoje treningi</h2><p className="muted">Ukończ pierwszy interwał, aby zacząć budować historię.</p></div>
           ) : (
             <div className="history-list">
-              {data.history.map((entry) => (
-                <article className="history-row" key={entry.id}>
-                  <span className="history-check" aria-hidden="true">✓</span>
-                  <div><h3>{entry.workoutName}</h3><p className="muted">{new Date(entry.completedAt).toLocaleString("pl-PL", { dateStyle: "medium", timeStyle: "short" })}</p></div>
-                  <span className="duration-pill">{formatTime(entry.durationSeconds)}</span>
-                </article>
-              ))}
+              {data.history.map((entry) => {
+                const repeatWorkout = getHistoryWorkout(entry, [
+                  ...data.workouts,
+                  ...shownPresets,
+                ], wods);
+                return (
+                  <article className="history-row" key={entry.id}>
+                    <span className="history-check" aria-hidden="true">✓</span>
+                    <div><h3>{entry.workoutName}</h3><p className="muted">{new Date(entry.completedAt).toLocaleString("pl-PL", { dateStyle: "medium", timeStyle: "short" })}</p></div>
+                    <span className="duration-pill">{formatTime(entry.durationSeconds)}</span>
+                    <button
+                      aria-label={`Powtórz ${entry.workoutName}`}
+                      className="button button-secondary history-repeat"
+                      disabled={!repeatWorkout}
+                      onClick={() => repeatWorkout && onStart(repeatWorkout)}
+                      title={repeatWorkout ? undefined : "Konfiguracja tego treningu nie jest już dostępna."}
+                      type="button"
+                    >
+                      <span aria-hidden="true">↻</span> Powtórz
+                    </button>
+                  </article>
+                );
+              })}
             </div>
           )}
         </section>
@@ -1024,6 +1041,7 @@ export default function App() {
     const historyEntry = {
       id: newId(),
       workoutName: activeWorkout.name,
+      workoutId: activeWorkout.id,
       completedAt: new Date().toISOString(),
       durationSeconds,
     };

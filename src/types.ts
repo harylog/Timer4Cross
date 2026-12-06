@@ -20,6 +20,7 @@ export interface Workout {
 export interface WorkoutHistoryEntry {
   id: string;
   workoutName: string;
+  workoutId?: string;
   completedAt: string;
   durationSeconds: number;
 }

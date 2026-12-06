@@ -136,6 +136,7 @@ input::placeholder { color: #657069; }
 .history-row > div { min-width: 0; flex: 1; }
 .history-check { display: grid; width: 35px; height: 35px; flex: 0 0 auto; place-items: center; border-radius: 50%; color: var(--accent); background: rgba(var(--accent-rgb),.1); }
 .history-row .muted { margin: 5px 0 0; font-size: .76rem; }
+.history-repeat { min-height: 44px; flex: 0 0 auto; padding: 0 12px; font-size: .84rem; white-space: nowrap; }
 .app-footer { margin-top: 48px; color: #707a72; font-size: .75rem; text-align: center; }
 .app-footer span { margin: 0 7px; color: var(--accent); }
 
@@ -206,6 +207,9 @@ input::placeholder { color: #657069; }
   .save-status { display: none; }
   .workout-card { padding: 16px; }
   .workout-card .muted { max-width: 230px; line-height: 1.4; }
+  .history-row { gap: 8px; padding: 14px 10px; }
+  .history-row .duration-pill { padding: 6px 7px; font-size: .72rem; }
+  .history-repeat { min-height: 40px; gap: 4px; padding: 0 8px; font-size: .72rem; }
   .section-intro { display: block; }
   .section-intro h2 { font-size: 1.55rem; }
   .wod-filters { grid-template-columns: 1fr; }
